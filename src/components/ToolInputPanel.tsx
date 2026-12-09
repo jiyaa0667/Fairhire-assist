@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import type { UploadedCandidateDoc } from "../types/fairhire";
 import { parseCandidateFile, parseJobDescriptionFile } from "../lib/fileParser";
+import { splitTextToCandidateDocs } from "../lib/profileSplitter";
 
 interface ToolInputPanelProps {
   docs: UploadedCandidateDoc[];
@@ -19,7 +20,7 @@ interface ToolInputPanelProps {
   onJobDescriptionChange: (jd: string) => void;
   onLoadSampleData: () => void;
   onClearAllData: () => void;
-  onRunAnalysis: () => void;
+  onRunAnalysis: (pendingPasteDocs?: UploadedCandidateDoc[]) => void;
   isAnalyzing: boolean;
   validationError: string | null;
   aiAvailable: boolean;
@@ -61,23 +62,31 @@ export function ToolInputPanel({
     await handleFiles(e.dataTransfer.files);
   };
 
-  const handleAddPasted = () => {
+  const buildPasteDocs = (): UploadedCandidateDoc[] => {
     const trimmed = pasteBody.trim();
-    if (!trimmed) return;
-    const label = pasteLabel.trim() || `Pasted_Profile_${docs.length + 1}.txt`;
-    onAddDocs([
-      {
-        id: `paste_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        fileName: label,
-        sourceType: "PASTE",
-        parseStatus: "parsed",
-        parseMessage: "Text added.",
-        rawText: trimmed,
-      },
-    ]);
+    if (!trimmed) return [];
+    const label = pasteLabel.trim() || `Pasted_Profile_${docs.length + 1}`;
+    return splitTextToCandidateDocs(trimmed, label, "PASTE");
+  };
+
+  const handleAddPasted = () => {
+    const splitDocs = buildPasteDocs();
+    if (splitDocs.length === 0) return;
+    onAddDocs(splitDocs);
     setPasteLabel("");
     setPasteBody("");
     setShowPasteBox(false);
+  };
+
+  const handleAnalyzeClick = () => {
+    const pendingPasteDocs = buildPasteDocs();
+    if (pendingPasteDocs.length > 0) {
+      onAddDocs(pendingPasteDocs);
+      setPasteLabel("");
+      setPasteBody("");
+      setShowPasteBox(false);
+    }
+    onRunAnalysis(pendingPasteDocs);
   };
 
   const handleJdUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -101,7 +110,7 @@ export function ToolInputPanel({
             Start Screening in Two Easy Steps
           </h3>
           <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 mt-0.5">
-            Add your job description and resumes below. Personal details are hidden automatically and nothing is saved.
+            Add your job description and resumes below. Multiple profiles pasted or uploaded together are split automatically.
           </p>
         </div>
 
@@ -198,7 +207,7 @@ export function ToolInputPanel({
               onClick={() => setShowPasteBox((v) => !v)}
               className="text-xs font-semibold text-indigo-700 dark:text-violet-300 hover:underline"
             >
-              {showPasteBox ? "Hide Paste Box" : "+ Paste Resume Text"}
+              {showPasteBox ? "Hide Paste Box" : "+ Paste Candidate Text"}
             </button>
           </div>
 
@@ -221,7 +230,7 @@ export function ToolInputPanel({
               Drag and drop candidate files here
             </p>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              Supports PDF, DOCX, TXT, and CSV (one candidate per row)
+              Upload multiple PDF, DOCX, TXT, or CSV files (or a single file with multiple profiles)
             </p>
             <input
               ref={fileInputRef}
@@ -244,7 +253,7 @@ export function ToolInputPanel({
             </button>
           </div>
 
-          {/* Paste Box */}
+          {/* Paste Box (supports single OR multiple profiles at once) */}
           {showPasteBox && (
             <div className="rounded-2xl border border-white/80 dark:border-white/10 bg-white/65 dark:bg-slate-950/55 p-4 space-y-3">
               <div>
@@ -252,14 +261,14 @@ export function ToolInputPanel({
                   htmlFor="paste-label"
                   className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
                 >
-                  File or Candidate Label
+                  Batch or File Label (optional)
                 </label>
                 <input
                   id="paste-label"
                   type="text"
                   value={pasteLabel}
                   onChange={(e) => setPasteLabel(e.target.value)}
-                  placeholder="e.g. Candidate_Resume.txt"
+                  placeholder="e.g. Candidates_Batch_1"
                   className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
                 />
               </div>
@@ -268,14 +277,14 @@ export function ToolInputPanel({
                   htmlFor="paste-body"
                   className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
                 >
-                  Resume Text
+                  Paste one or multiple candidate profiles (separate multiple profiles with ---, Candidate 1/2, or Name:)
                 </label>
                 <textarea
                   id="paste-body"
-                  rows={4}
+                  rows={5}
                   value={pasteBody}
                   onChange={(e) => setPasteBody(e.target.value)}
-                  placeholder="Paste candidate resume text here..."
+                  placeholder={`Candidate 1:\nName: Priya\nSkills: React, TypeScript, Node.js\nExperience: 2 years\n\n---\n\nCandidate 2:\nName: Rahul\nSkills: Excel, MS Word\nExperience: 1 year`}
                   className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
                 />
               </div>
@@ -284,7 +293,7 @@ export function ToolInputPanel({
                 onClick={handleAddPasted}
                 className="px-4 py-2 rounded-xl text-xs font-semibold bg-teal-700 dark:bg-teal-500 text-white dark:text-slate-950"
               >
-                Add Resume
+                Add Candidate(s)
               </button>
             </div>
           )}
@@ -382,20 +391,19 @@ export function ToolInputPanel({
               : "Automated Screening Ready"}
           </div>
           <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300">
-            AI automatically reads your job description, hides personal details,
-            evaluates every resume, and ranks your best matches.
+            AI evaluates every candidate profile, ranks best to worst, shows what is strong and missing, and tells you who to choose or skip.
           </p>
         </div>
 
         <button
           type="button"
           disabled={isAnalyzing}
-          onClick={onRunAnalysis}
+          onClick={handleAnalyzeClick}
           className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-2xl text-sm font-semibold bg-gradient-to-r from-teal-700 to-indigo-700 hover:from-teal-600 hover:to-indigo-600 dark:from-teal-400 dark:to-violet-400 text-white dark:text-slate-950 shadow-sm transition-all disabled:opacity-60 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
         >
           <Sparkles className="w-4 h-4" />
           <span>
-            {isAnalyzing ? "AI is Ranking Candidates..." : "Analyze & Rank Candidates"}
+            {isAnalyzing ? "AI is Comparing Candidates..." : "Analyze & Compare All Candidates"}
           </span>
         </button>
       </div>

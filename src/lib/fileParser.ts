@@ -3,6 +3,7 @@ import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import mammoth from "mammoth";
 import type { UploadedCandidateDoc } from "../types/fairhire";
 import { parseCsvRows, parseCsvTextToDocs } from "./csvParser";
+import { splitTextToCandidateDocs } from "./profileSplitter";
 
 export { parseCsvRows, parseCsvTextToDocs };
 
@@ -59,32 +60,25 @@ export async function parseCandidateFile(
           },
         ];
       }
-      return [
-        {
-          id: makeDocId(),
-          fileName: file.name,
-          sourceType: "PDF",
-          parseStatus: "parsed",
-          parseMessage: "PDF text extracted in browser.",
-          rawText: text,
-        },
-      ];
+      return splitTextToCandidateDocs(text, file.name, "PDF");
     }
 
     if (lower.endsWith(".docx")) {
       const text = await extractDocxText(file);
-      return [
-        {
-          id: makeDocId(),
-          fileName: file.name,
-          sourceType: "DOCX",
-          parseStatus: text ? "parsed" : "needs-review",
-          parseMessage: text
-            ? "DOCX text extracted in browser."
-            : "DOCX contained no readable text. Edit manually if needed.",
-          rawText: text,
-        },
-      ];
+      if (!text) {
+        return [
+          {
+            id: makeDocId(),
+            fileName: file.name,
+            sourceType: "DOCX",
+            parseStatus: "needs-review",
+            parseMessage:
+              "DOCX contained no readable text. Edit manually if needed.",
+            rawText: "",
+          },
+        ];
+      }
+      return splitTextToCandidateDocs(text, file.name, "DOCX");
     }
 
     if (lower.endsWith(".csv")) {
@@ -94,18 +88,19 @@ export async function parseCandidateFile(
 
     if (lower.endsWith(".txt") || file.type.startsWith("text/")) {
       const text = (await file.text()).trim();
-      return [
-        {
-          id: makeDocId(),
-          fileName: file.name,
-          sourceType: "TXT",
-          parseStatus: text ? "parsed" : "needs-review",
-          parseMessage: text
-            ? "TXT file loaded in browser."
-            : "TXT file was empty. Paste or type text below.",
-          rawText: text,
-        },
-      ];
+      if (!text) {
+        return [
+          {
+            id: makeDocId(),
+            fileName: file.name,
+            sourceType: "TXT",
+            parseStatus: "needs-review",
+            parseMessage: "TXT file was empty. Paste or type text below.",
+            rawText: "",
+          },
+        ];
+      }
+      return splitTextToCandidateDocs(text, file.name, "TXT");
     }
 
     return [

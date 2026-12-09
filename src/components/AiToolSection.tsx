@@ -15,6 +15,7 @@ import {
   evaluateCandidateWithAI,
   extractCriteriaFromJD,
 } from "../lib/ruleEngine";
+import { splitTextToCandidateDocs } from "../lib/profileSplitter";
 import { ToolInputPanel } from "./ToolInputPanel";
 import { ToolResultsTabs } from "./ToolResultsTabs";
 import { RevealBlock } from "./MotionPrimitives";
@@ -111,18 +112,33 @@ export function AiToolSection() {
     setDocs((prev) => prev.filter((d) => d.id !== id));
   };
 
-  const handleRunAnalysis = async () => {
+  const handleRunAnalysis = async (pendingPasteDocs: UploadedCandidateDoc[] = []) => {
     if (!jobDescription.trim()) {
       setValidationError(
         "Please enter or upload a Job Description first so the AI knows what to look for."
       );
       return;
     }
-    if (docs.length === 0) {
+
+    const combinedDocs = [...docs, ...pendingPasteDocs];
+    if (combinedDocs.length === 0) {
       setValidationError(
         "Please upload or paste at least one candidate resume (or click Load Sample Data)."
       );
       return;
+    }
+
+    // Expand any non-CSV doc that contains multiple profiles inside one file/edit
+    const normalizedDocs: UploadedCandidateDoc[] = combinedDocs.flatMap((d) => {
+      if (d.sourceType === "CSV" || d.sampleRevealName || !d.rawText.trim()) {
+        return [d];
+      }
+      const split = splitTextToCandidateDocs(d.rawText, d.fileName, d.sourceType);
+      return split.length > 1 ? split : [d];
+    });
+
+    if (normalizedDocs.length !== combinedDocs.length) {
+      setDocs(normalizedDocs);
     }
 
     setValidationError(null);
@@ -134,7 +150,7 @@ export function AiToolSection() {
       setExtractedCriteria(autoCriteria);
 
       const evaluatedList: EvaluatedCandidate[] = await Promise.all(
-        docs.map(async (doc, idx) => {
+        normalizedDocs.map(async (doc, idx) => {
           const anonId = `CAND-${String(idx + 1).padStart(2, "0")}`;
           // Browser-side privacy redaction BEFORE calling AI
           const privacy = runPrivacyFilter(doc.rawText);
@@ -168,12 +184,12 @@ export function AiToolSection() {
         })
       );
 
-      // Rank automatically from Best Fit down; incomplete profiles placed in separate group
+      // Rank all uploaded candidates cleanly from Best Fit (#1) down to Lowest Fit (#N)
       const sorted = [...evaluatedList].sort((a, b) => {
-        if (a.primaryAnalysis.needsInfo !== b.primaryAnalysis.needsInfo) {
-          return a.primaryAnalysis.needsInfo ? 1 : -1;
+        if (b.primaryAnalysis.score !== a.primaryAnalysis.score) {
+          return b.primaryAnalysis.score - a.primaryAnalysis.score;
         }
-        return b.primaryAnalysis.score - a.primaryAnalysis.score;
+        return b.primaryAnalysis.completenessPct - a.primaryAnalysis.completenessPct;
       });
 
       const indexed = sorted.map((c, i) => ({

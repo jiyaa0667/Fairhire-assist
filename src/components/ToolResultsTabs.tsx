@@ -44,7 +44,6 @@ type DecisionFilter = "all" | "choose" | "hold" | "skip";
 type RecommendationTier = {
   tier: "choose" | "hold" | "skip";
   label: string;
-  shortAction: string;
   badgeClass: string;
   reason: string;
 };
@@ -54,49 +53,45 @@ function getRecommendation(cand: EvaluatedCandidate, rank?: number): Recommendat
   if (a.needsInfo) {
     return {
       tier: "hold",
-      label: "Hold · Ask Missing Info",
-      shortAction: "Ask Info",
+      label: "Missing Info · Ask or Skip",
       badgeClass:
         "bg-amber-100/90 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border border-amber-300/80 dark:border-amber-700",
-      reason: `Missing ${a.missingFields.slice(0, 2).join(", ") || "key details"} — confirm before rejecting.`,
+      reason: `Does not provide ${a.missingFields.slice(0, 3).join(", ") || "key resume details"}.`,
     };
   }
   if (a.score >= 75) {
     return {
       tier: "choose",
       label: rank === 1 ? "Best Match · Choose First" : "Strong Fit · Choose",
-      shortAction: "Invite",
       badgeClass:
         "bg-emerald-100/90 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 border border-emerald-300/80 dark:border-emerald-700",
       reason:
         rank === 1
-          ? "Top match against job requirements with clear resume proof."
-          : "Meets core job skills and experience strongly.",
+          ? "Top match for the role — meets key requirements with clear resume proof."
+          : "Strong match across required job skills and experience.",
     };
   }
   if (a.score >= 55) {
     return {
       tier: "hold",
       label: "Moderate Fit · Backup",
-      shortAction: "Message",
       badgeClass:
         "bg-sky-100/90 dark:bg-sky-950/60 text-sky-900 dark:text-sky-200 border border-sky-300/80 dark:border-sky-700",
       reason:
         a.gaps.length > 0
-          ? `Good base, but missing or partial on ${a.gaps[0]}.`
-          : "Consider as a backup or verify missing skills in a quick screen.",
+          ? `Has a partial base, but lacks ${a.gaps.slice(0, 2).join(", ")}.`
+          : "Consider only as a backup candidate.",
     };
   }
   return {
     tier: "skip",
-    label: "Low Fit · Do Not Choose",
-    shortAction: "Update",
+    label: "Worst Fit · Skip",
     badgeClass:
       "bg-rose-100/90 dark:bg-rose-950/60 text-rose-900 dark:text-rose-200 border border-rose-300/80 dark:border-rose-700",
     reason:
       a.gaps.length > 0
-        ? `Missing required skills (${a.gaps.slice(0, 2).join(", ")}).`
-        : "Does not meet most core requirements for this role.",
+        ? `Does not have: ${a.gaps.slice(0, 3).join(", ")}.`
+        : "Does not meet most requirements for this role.",
   };
 }
 
@@ -222,35 +217,34 @@ export function ToolResultsTabs({
     [candidates]
   );
 
-  const rankedGroup = useMemo(
-    () => orderedAll.filter((c) => !c.primaryAnalysis.needsInfo),
-    [orderedAll]
-  );
-
   const rankPositions = useMemo(() => {
     const map: Record<string, number> = {};
     let currentRank = 1;
-    rankedGroup.forEach((cand, idx) => {
+    orderedAll.forEach((cand, idx) => {
       if (
         idx > 0 &&
-        cand.primaryAnalysis.score !== rankedGroup[idx - 1].primaryAnalysis.score
+        cand.primaryAnalysis.score !== orderedAll[idx - 1].primaryAnalysis.score
       ) {
         currentRank = idx + 1;
       }
       map[cand.id] = currentRank;
     });
     return map;
-  }, [rankedGroup]);
+  }, [orderedAll]);
 
-  const topScore = rankedGroup[0]?.primaryAnalysis.score ?? null;
+  const topScore = orderedAll[0]?.primaryAnalysis.score ?? null;
   const tiedTopCandidates = useMemo(
     () =>
       topScore !== null
-        ? rankedGroup.filter((c) => c.primaryAnalysis.score === topScore)
+        ? orderedAll.filter((c) => c.primaryAnalysis.score === topScore)
         : orderedAll.slice(0, 1),
-    [rankedGroup, orderedAll, topScore]
+    [orderedAll, topScore]
   );
   const topCandidate = tiedTopCandidates[0] ?? orderedAll[0] ?? null;
+
+  // Worst candidate is the lowest-scoring candidate when >= 2 candidates exist
+  const worstCandidate =
+    orderedAll.length >= 2 ? orderedAll[orderedAll.length - 1] : null;
 
   const groupedByAdvice = useMemo(() => {
     const choose: EvaluatedCandidate[] = [];
@@ -294,10 +288,10 @@ export function ToolResultsTabs({
           ? `${a.minScore}%-${a.maxScore}% (Missing info)`
           : `${a.score}% Match`;
         return [
-          `${idx + 1}. ${getDisplayName(c)} (${c.fileName}) — ${scoreLabel} | Advice: ${rec.label}`,
-          `   Summary: ${a.summary}`,
+          `#${rankPositions[c.id] ?? idx + 1} ${getDisplayName(c)} (${c.fileName}) — ${scoreLabel} | Advice: ${rec.label}`,
+          `   Why: ${rec.reason}`,
           `   Strong Areas: ${a.strengths.join(", ") || "None highlighted"}`,
-          `   Missing / Gaps: ${a.gaps.join(", ") || "Nothing missing"}`,
+          `   What Is Missing: ${a.gaps.join(", ") || "Nothing missing"}`,
           `   Status: ${c.humanDecision}`,
         ].join("\n");
       }),
@@ -313,7 +307,7 @@ export function ToolResultsTabs({
       "File",
       "MatchScore",
       "Recommendation",
-      "Why",
+      "Reason",
       "WhatIsStrong",
       "WhatIsMissing",
       "Education",
@@ -376,7 +370,7 @@ export function ToolResultsTabs({
         </p>
         <p className="text-sm text-slate-700 dark:text-slate-300 max-w-lg mx-auto">
           Add a job description and resumes above (or click &ldquo;Load Sample
-          Data&rdquo;), then click &ldquo;Analyze &amp; Rank Candidates&rdquo;.
+          Data&rdquo;), then click &ldquo;Analyze &amp; Compare All Candidates&rdquo;.
         </p>
       </div>
     );
@@ -384,28 +378,32 @@ export function ToolResultsTabs({
 
   return (
     <div className="space-y-6">
-      {/* Top 2-Column Decision Overview: Best for Role + Whom to Choose / Not Choose */}
+      {/* Top 2-Column Decision Spotlight: Best Fit vs Worst Fit / Who to Skip */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        {/* Left: Best Fit Spotlight */}
+        {/* Best Candidate for the Role */}
         {topCandidate && (
-          <div className="lg:col-span-7 rounded-3xl pastel-glass bg-gradient-to-br from-teal-50/85 via-white/85 to-violet-50/80 dark:from-teal-950/45 dark:via-slate-900/75 dark:to-violet-950/45 p-6 space-y-4 flex flex-col justify-between">
-            <div className="space-y-2.5">
+          <div
+            className={`${
+              worstCandidate ? "lg:col-span-6" : "lg:col-span-12"
+            } rounded-3xl pastel-glass bg-gradient-to-br from-teal-50/85 via-white/85 to-emerald-50/80 dark:from-teal-950/45 dark:via-slate-900/75 dark:to-emerald-950/35 p-6 space-y-3.5 flex flex-col justify-between`}
+          >
+            <div className="space-y-2">
               <div className="inline-flex items-center gap-2 text-xs font-semibold text-teal-800 dark:text-teal-300">
                 <Award className="w-4 h-4" />
                 <span>
                   {tiedTopCandidates.length > 1
-                    ? `Best for This Role (${tiedTopCandidates.length} Tied at Top Score)`
+                    ? `Best for Role (${tiedTopCandidates.length} Tied at #1)`
                     : `Best Candidate for ${roleTitle}`}
                 </span>
               </div>
 
               <div className="flex flex-wrap items-baseline gap-3">
-                <h3 className="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
+                <h3 className="font-display text-xl font-bold text-slate-900 dark:text-white">
                   {tiedTopCandidates.length > 1
                     ? tiedTopCandidates.map((c) => getDisplayName(c)).join(" · ")
                     : getDisplayName(topCandidate)}
                 </h3>
-                <span className="font-mono text-lg font-bold text-teal-700 dark:text-teal-300 tabular-nums">
+                <span className="font-mono text-base font-bold text-teal-700 dark:text-teal-300 tabular-nums">
                   {topCandidate.primaryAnalysis.needsInfo
                     ? `${topCandidate.primaryAnalysis.minScore}%–${topCandidate.primaryAnalysis.maxScore}% Match`
                     : `${topCandidate.primaryAnalysis.score}% Match`}
@@ -417,18 +415,11 @@ export function ToolResultsTabs({
               </p>
 
               {topCandidate.primaryAnalysis.strengths.length > 0 && (
-                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-700 dark:text-slate-300 pt-1">
-                  <span className="font-semibold text-slate-900 dark:text-white">
-                    Strongest areas:
+                <div className="text-xs text-slate-700 dark:text-slate-300 pt-1">
+                  <span className="font-semibold text-emerald-800 dark:text-emerald-300">
+                    Why best:{" "}
                   </span>
-                  {topCandidate.primaryAnalysis.strengths.map((st, idx) => (
-                    <span
-                      key={idx}
-                      className="px-2.5 py-1 rounded-xl bg-white/85 dark:bg-slate-800/80 border border-teal-200/70 dark:border-teal-700/40"
-                    >
-                      {st}
-                    </span>
-                  ))}
+                  {topCandidate.primaryAnalysis.strengths.join(", ")}
                 </div>
               )}
             </div>
@@ -437,68 +428,83 @@ export function ToolResultsTabs({
               <button
                 type="button"
                 onClick={() => openMessageComposer(topCandidate, "interview", true)}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl text-xs sm:text-sm font-semibold bg-gradient-to-r from-teal-700 to-indigo-700 hover:from-teal-600 hover:to-indigo-600 dark:from-teal-400 dark:to-violet-400 text-white dark:text-slate-950 shadow-sm whitespace-nowrap"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-teal-700 to-indigo-700 hover:from-teal-600 hover:to-indigo-600 dark:from-teal-400 dark:to-violet-400 text-white dark:text-slate-950 shadow-sm whitespace-nowrap"
               >
-                <Mail className="w-4 h-4" />
-                <span>Invite Top Candidate</span>
+                <ThumbsUp className="w-3.5 h-3.5" />
+                <span>Choose &amp; Invite Top Match</span>
               </button>
             </div>
           </div>
         )}
 
-        {/* Right: Whom to Choose vs Whom Not to Choose */}
-        <div className="lg:col-span-5 rounded-3xl pastel-glass p-6 space-y-3.5">
-          <div className="text-sm font-display font-bold text-slate-900 dark:text-white">
-            Hiring Guide Across All {orderedAll.length} Candidates
+        {/* Worst Candidate / Who to Skip & Why */}
+        {worstCandidate && (
+          <div className="lg:col-span-6 rounded-3xl pastel-glass bg-gradient-to-br from-rose-50/85 via-white/85 to-amber-50/80 dark:from-rose-950/35 dark:via-slate-900/75 dark:to-amber-950/30 p-6 space-y-3.5 flex flex-col justify-between">
+            <div className="space-y-2">
+              <div className="inline-flex items-center gap-2 text-xs font-semibold text-rose-800 dark:text-rose-300">
+                <ThumbsDown className="w-4 h-4" />
+                <span>
+                  Lowest Match (#{rankPositions[worstCandidate.id] ?? orderedAll.length}) · Why to Skip
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-baseline gap-3">
+                <h3 className="font-display text-xl font-bold text-slate-900 dark:text-white">
+                  {getDisplayName(worstCandidate)}
+                </h3>
+                <span className="font-mono text-base font-bold text-rose-700 dark:text-rose-300 tabular-nums">
+                  {worstCandidate.primaryAnalysis.needsInfo
+                    ? `${worstCandidate.primaryAnalysis.minScore}%–${worstCandidate.primaryAnalysis.maxScore}%`
+                    : `${worstCandidate.primaryAnalysis.score}% Match`}
+                </span>
+              </div>
+
+              <p className="text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
+                {worstCandidate.primaryAnalysis.summary}
+              </p>
+
+              <div className="text-xs text-rose-800 dark:text-rose-200 pt-1">
+                <span className="font-semibold">What this candidate does not have: </span>
+                {worstCandidate.primaryAnalysis.gaps.length > 0
+                  ? worstCandidate.primaryAnalysis.gaps.join(", ")
+                  : "Lacks core required experience and job skills."}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5 pt-2 no-print">
+              <button
+                type="button"
+                onClick={() => onUpdateDecision(worstCandidate.id, "Not progressing")}
+                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap ${
+                  worstCandidate.humanDecision === "Not progressing"
+                    ? "bg-rose-700 text-white"
+                    : "border border-rose-300 dark:border-rose-700 bg-rose-100/80 dark:bg-rose-950/50 text-rose-900 dark:text-rose-200 hover:bg-rose-200/80"
+                }`}
+              >
+                <ThumbsDown className="w-3.5 h-3.5" />
+                <span>
+                  {worstCandidate.humanDecision === "Not progressing"
+                    ? "Skipped (Marked Not Progressing)"
+                    : "Skip Candidate"}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  openMessageComposer(
+                    worstCandidate,
+                    worstCandidate.primaryAnalysis.needsInfo ? "missing-info" : "update",
+                    true
+                  )
+                }
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold pastel-glass-soft text-slate-800 dark:text-slate-200 whitespace-nowrap"
+              >
+                <Mail className="w-3.5 h-3.5" />
+                <span>Send Update</span>
+              </button>
+            </div>
           </div>
-
-          <div className="space-y-2.5 text-xs">
-            <div className="rounded-2xl bg-emerald-50/85 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/50 p-3 space-y-1">
-              <div className="flex items-center justify-between font-semibold text-emerald-900 dark:text-emerald-200">
-                <span className="inline-flex items-center gap-1.5">
-                  <ThumbsUp className="w-3.5 h-3.5" />
-                  Choose / Interview ({groupedByAdvice.choose.length})
-                </span>
-                <span className="font-mono">75%+</span>
-              </div>
-              <p className="text-slate-700 dark:text-slate-300">
-                {groupedByAdvice.choose.length > 0
-                  ? groupedByAdvice.choose.map((c) => getDisplayName(c)).join(", ")
-                  : "No candidates scored 75%+"}
-              </p>
-            </div>
-
-            <div className="rounded-2xl bg-amber-50/85 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 p-3 space-y-1">
-              <div className="flex items-center justify-between font-semibold text-amber-900 dark:text-amber-200">
-                <span className="inline-flex items-center gap-1.5">
-                  <AlertTriangle className="w-3.5 h-3.5" />
-                  Hold / Ask Missing Info ({groupedByAdvice.hold.length})
-                </span>
-                <span className="font-mono">55–74% or Info Gap</span>
-              </div>
-              <p className="text-slate-700 dark:text-slate-300">
-                {groupedByAdvice.hold.length > 0
-                  ? groupedByAdvice.hold.map((c) => getDisplayName(c)).join(", ")
-                  : "None in hold group"}
-              </p>
-            </div>
-
-            <div className="rounded-2xl bg-rose-50/85 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-800/50 p-3 space-y-1">
-              <div className="flex items-center justify-between font-semibold text-rose-900 dark:text-rose-200">
-                <span className="inline-flex items-center gap-1.5">
-                  <ThumbsDown className="w-3.5 h-3.5" />
-                  Not Recommended ({groupedByAdvice.skip.length})
-                </span>
-                <span className="font-mono">&lt; 55%</span>
-              </div>
-              <p className="text-slate-700 dark:text-slate-300">
-                {groupedByAdvice.skip.length > 0
-                  ? groupedByAdvice.skip.map((c) => getDisplayName(c)).join(", ")
-                  : "No low-match candidates"}
-              </p>
-            </div>
-          </div>
-        </div>
+        )}
       </div>
 
       {/* Auto-Extracted Job Criteria Strip */}
@@ -507,7 +513,7 @@ export function ToolResultsTabs({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200">
               <Sparkles className="w-3.5 h-3.5 text-teal-700 dark:text-teal-300" />
-              <span>Job Requirements Checked Automatically from Your JD</span>
+              <span>Job Requirements Checked Across All {orderedAll.length} Candidates</span>
             </div>
             <span className="text-xs font-mono text-slate-600 dark:text-slate-400">
               {criteria.length} requirements · 100% total weight
@@ -538,7 +544,7 @@ export function ToolResultsTabs({
         >
           {(
             [
-              { id: "all-comparison", label: `Full Comparison & Rankings (${orderedAll.length})` },
+              { id: "all-comparison", label: `Full Comparison Table & Details (All ${orderedAll.length})` },
               { id: "privacy-export", label: "Privacy Check & Export Report" },
             ] as const
           ).map((tab) => (
@@ -582,18 +588,18 @@ export function ToolResultsTabs({
         </button>
       </div>
 
-      {/* VIEW 1: FULL ALL-CANDIDATE COMPARISON, STRENGTHS, GAPS, CHART & DETAILS */}
+      {/* VIEW 1: FULL ALL-CANDIDATE COMPARISON, STRENGTHS, GAPS, SKIP/CHOOSE & CHART */}
       {activeTab === "all-comparison" && (
         <div className="space-y-8">
-          {/* 1A. Full All-Candidates Comparison Matrix */}
+          {/* 1A. Full All-Candidates Comparison Table */}
           <div className="rounded-3xl pastel-glass p-5 sm:p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h4 className="font-display text-lg font-bold text-slate-900 dark:text-white">
-                  Full Comparison of All Uploaded Candidates
+                  Complete Comparison Table for All {orderedAll.length} Candidates
                 </h4>
                 <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-                  Side-by-side look at who to choose, what each person is strong at, and what is missing.
+                  Every candidate ranked from best to worst, with what they have, what they don&apos;t have, and quick Choose / Skip buttons.
                 </p>
               </div>
 
@@ -627,43 +633,59 @@ export function ToolResultsTabs({
                 <thead>
                   <tr className="border-b border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-500 dark:text-slate-400">
                     <th className="py-3 pr-3 whitespace-nowrap">Rank</th>
-                    <th className="py-3 px-3 min-w-[175px]">Candidate</th>
+                    <th className="py-3 px-3 min-w-[165px]">Candidate</th>
                     <th className="py-3 px-3 whitespace-nowrap">Match</th>
-                    <th className="py-3 px-3 min-w-[190px]">Hiring Advice</th>
-                    <th className="py-3 px-3 min-w-[200px]">What Is Strong</th>
-                    <th className="py-3 px-3 min-w-[200px]">What Is Missing</th>
-                    <th className="py-3 pl-3 text-right whitespace-nowrap no-print">Action</th>
+                    <th className="py-3 px-3 min-w-[190px]">Advice &amp; Reason</th>
+                    <th className="py-3 px-3 min-w-[180px]">What Is Strong</th>
+                    <th className="py-3 px-3 min-w-[190px]">What Is Missing</th>
+                    {criteria.map((c) => (
+                      <th key={c.id} className="py-3 px-2.5 min-w-[105px]">
+                        {c.name}
+                      </th>
+                    ))}
+                    <th className="py-3 pl-3 text-right whitespace-nowrap no-print">Choose / Skip</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200/70 dark:divide-slate-800/70 align-top">
                   {filteredCandidates.map((cand) => {
                     const a = cand.primaryAnalysis;
-                    const rank = a.needsInfo ? null : rankPositions[cand.id];
-                    const rec = getRecommendation(cand, rank ?? undefined);
+                    const rank = rankPositions[cand.id] ?? 1;
+                    const rec = getRecommendation(cand, rank);
+                    const isSkipped = cand.humanDecision === "Not progressing";
+                    const isChosen = cand.humanDecision === "Invite to interview";
 
                     return (
                       <tr
                         key={cand.id}
-                        className="hover:bg-white/50 dark:hover:bg-slate-800/30 transition-colors"
+                        className={`transition-colors ${
+                          isSkipped
+                            ? "opacity-70 bg-rose-50/30 dark:bg-rose-950/15"
+                            : "hover:bg-white/50 dark:hover:bg-slate-800/30"
+                        }`}
                       >
                         <td className="py-3.5 pr-3 font-mono font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap">
-                          {rank !== null ? `#${rank}` : "Info"}
+                          #{rank}
                         </td>
 
                         <td className="py-3.5 px-3">
                           <div className="font-semibold text-slate-900 dark:text-white">
                             {getDisplayName(cand)}
                           </div>
-                          <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate max-w-[180px]">
+                          <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate max-w-[170px]">
                             {cand.fileName}
                           </div>
+                          {cand.humanDecision !== "Pending" && (
+                            <span className="mt-1 inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                              {cand.humanDecision}
+                            </span>
+                          )}
                         </td>
 
                         <td className="py-3.5 px-3 whitespace-nowrap">
                           <div className="font-mono font-bold text-slate-900 dark:text-white tabular-nums">
                             {a.needsInfo ? `${a.minScore}%–${a.maxScore}%` : `${a.score}%`}
                           </div>
-                          <div className="w-20 h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 mt-1 overflow-hidden">
+                          <div className="w-16 h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 mt-1 overflow-hidden">
                             <div
                               className={`h-full rounded-full ${
                                 rec.tier === "choose"
@@ -702,7 +724,7 @@ export function ToolResultsTabs({
 
                         <td className="py-3.5 px-3 text-xs text-slate-700 dark:text-slate-200">
                           {a.gaps.length > 0 ? (
-                            <ul className="space-y-0.5 list-disc pl-4 text-amber-800 dark:text-amber-300">
+                            <ul className="space-y-0.5 list-disc pl-4 text-rose-700 dark:text-rose-300">
                               {a.gaps.map((g, i) => (
                                 <li key={i}>{g}</li>
                               ))}
@@ -714,25 +736,47 @@ export function ToolResultsTabs({
                           )}
                         </td>
 
+                        {criteria.map((crit) => {
+                          const ev = a.criteriaEvaluations.find(
+                            (e) => e.criterionId === crit.id
+                          );
+                          return (
+                            <td key={crit.id} className="py-3.5 px-2.5">
+                              <RatingChip rating={ev?.rating ?? "Not provided"} />
+                            </td>
+                          );
+                        })}
+
                         <td className="py-3.5 pl-3 text-right whitespace-nowrap no-print">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              openMessageComposer(
-                                cand,
-                                a.needsInfo
-                                  ? "missing-info"
-                                  : rec.tier === "choose"
-                                  ? "interview"
-                                  : "update",
-                                true
-                              )
-                            }
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-teal-700 to-indigo-700 dark:from-teal-400 dark:to-violet-400 text-white dark:text-slate-950"
-                          >
-                            <Mail className="w-3 h-3" />
-                            <span>{rec.shortAction}</span>
-                          </button>
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openMessageComposer(cand, "interview", true)}
+                              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors ${
+                                isChosen
+                                  ? "bg-emerald-700 text-white"
+                                  : "bg-gradient-to-r from-teal-700 to-indigo-700 dark:from-teal-400 dark:to-violet-400 text-white dark:text-slate-950"
+                              }`}
+                            >
+                              {isChosen ? "Invited" : "Choose"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onUpdateDecision(
+                                  cand.id,
+                                  isSkipped ? "Pending" : "Not progressing"
+                                )
+                              }
+                              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors ${
+                                isSkipped
+                                  ? "bg-rose-700 text-white"
+                                  : "border border-rose-300 dark:border-rose-700 text-rose-800 dark:text-rose-200 hover:bg-rose-100/70 dark:hover:bg-rose-950/50"
+                              }`}
+                            >
+                              {isSkipped ? "Skipped" : "Skip"}
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -746,10 +790,10 @@ export function ToolResultsTabs({
           <div className="rounded-3xl pastel-glass p-5 sm:p-6 space-y-4">
             <div>
               <h4 className="font-display text-base font-bold text-slate-900 dark:text-white">
-                Match Score Comparison Chart (All Candidates)
+                Match Score Comparison Chart (All {orderedAll.length} Candidates)
               </h4>
               <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-                Quick visual ranking from strongest match to weakest. Light amber bands show possible scores when info is missing.
+                Sorted from strongest match at the top to weakest match at the bottom.
               </p>
             </div>
 
@@ -761,7 +805,7 @@ export function ToolResultsTabs({
                   <div key={cand.id} className="space-y-1">
                     <div className="flex items-center justify-between text-xs gap-2">
                       <span className="font-semibold text-slate-800 dark:text-slate-100 truncate">
-                        {getDisplayName(cand)} ·{" "}
+                        #{rankPositions[cand.id] ?? idx + 1} · {getDisplayName(cand)} ·{" "}
                         <span className="font-normal text-slate-500 dark:text-slate-400">
                           {rec.label}
                         </span>
@@ -801,15 +845,16 @@ export function ToolResultsTabs({
           {/* 1C. Detailed Individual Breakdown & Message Composer */}
           <div className="space-y-4">
             <h4 className="font-display text-lg font-bold text-slate-900 dark:text-white">
-              Detailed Breakdown &amp; Candidate Messaging
+              Detailed Breakdown for All {filteredCandidates.length} Candidates
             </h4>
 
             {filteredCandidates.map((cand) => {
               const a = cand.primaryAnalysis;
-              const rank = a.needsInfo ? null : rankPositions[cand.id];
-              const rec = getRecommendation(cand, rank ?? undefined);
+              const rank = rankPositions[cand.id] ?? 1;
+              const rec = getRecommendation(cand, rank);
               const isOpen = Boolean(expandedEvidenceIds[cand.id]);
               const isRevealed = !blindMode || Boolean(revealedIds[cand.id]);
+              const isSkipped = cand.humanDecision === "Not progressing";
 
               return (
                 <div
@@ -817,12 +862,14 @@ export function ToolResultsTabs({
                   ref={(el) => {
                     cardRefs.current[cand.id] = el;
                   }}
-                  className="rounded-3xl pastel-glass p-5 sm:p-6 space-y-4"
+                  className={`rounded-3xl pastel-glass p-5 sm:p-6 space-y-4 transition-opacity ${
+                    isSkipped ? "opacity-80" : ""
+                  }`}
                 >
                   <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
                     <div className="flex items-start gap-4 flex-1">
                       <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-teal-500/15 to-violet-500/15 border border-teal-500/25 flex items-center justify-center font-mono text-sm font-bold text-teal-800 dark:text-teal-300 shrink-0">
-                        {rank !== null ? `#${rank}` : "Info"}
+                        #{rank}
                       </div>
 
                       <div className="space-y-2.5 flex-1">
@@ -875,9 +922,9 @@ export function ToolResultsTabs({
                             )}
                           </div>
 
-                          <div className="rounded-2xl bg-white/75 dark:bg-slate-900/50 border border-amber-200/70 dark:border-amber-800/40 p-3 space-y-1">
-                            <div className="font-semibold text-amber-800 dark:text-amber-300">
-                              What Is Missing
+                          <div className="rounded-2xl bg-white/75 dark:bg-slate-900/50 border border-rose-200/70 dark:border-rose-800/40 p-3 space-y-1">
+                            <div className="font-semibold text-rose-800 dark:text-rose-300">
+                              What Is Missing / Doesn&apos;t Have
                             </div>
                             {a.gaps.length > 0 ? (
                               <ul className="list-disc pl-4 space-y-0.5 text-slate-700 dark:text-slate-300">
@@ -918,7 +965,7 @@ export function ToolResultsTabs({
                     </div>
 
                     {/* Right Action Controls */}
-                    <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end gap-2.5 shrink-0 no-print">
+                    <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end gap-2 shrink-0 no-print">
                       <select
                         aria-label={`Status for ${cand.anonId}`}
                         value={cand.humanDecision}
@@ -934,23 +981,43 @@ export function ToolResultsTabs({
                         ))}
                       </select>
 
-                      <button
-                        type="button"
-                        onClick={() =>
-                          openMessageComposer(
-                            cand,
-                            a.needsInfo
-                              ? "missing-info"
-                              : rec.tier === "choose"
-                              ? "interview"
-                              : "update"
-                          )
-                        }
-                        className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-teal-700 to-indigo-700 dark:from-teal-400 dark:to-violet-400 text-white dark:text-slate-950 whitespace-nowrap"
-                      >
-                        <Mail className="w-3.5 h-3.5" />
-                        <span>Send Message / Invite</span>
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openMessageComposer(
+                              cand,
+                              a.needsInfo
+                                ? "missing-info"
+                                : rec.tier === "choose"
+                                ? "interview"
+                                : "update"
+                            )
+                          }
+                          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-teal-700 to-indigo-700 dark:from-teal-400 dark:to-violet-400 text-white dark:text-slate-950 whitespace-nowrap"
+                        >
+                          <Mail className="w-3.5 h-3.5" />
+                          <span>Message / Invite</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onUpdateDecision(
+                              cand.id,
+                              isSkipped ? "Pending" : "Not progressing"
+                            )
+                          }
+                          className={`inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap ${
+                            isSkipped
+                              ? "bg-rose-700 text-white"
+                              : "border border-rose-300 dark:border-rose-700 text-rose-800 dark:text-rose-200 hover:bg-rose-100/60"
+                          }`}
+                        >
+                          <ThumbsDown className="w-3.5 h-3.5" />
+                          <span>{isSkipped ? "Skipped" : "Skip"}</span>
+                        </button>
+                      </div>
 
                       <button
                         type="button"
@@ -1231,7 +1298,7 @@ export function ToolResultsTabs({
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-bold text-slate-900 dark:text-white">
-                        #{idx + 1} · {getDisplayName(c)} ({c.fileName}) — {rec.label}
+                        #{rankPositions[c.id] ?? idx + 1} · {getDisplayName(c)} ({c.fileName}) — {rec.label}
                       </span>
                       <span className="font-mono font-semibold text-teal-700 dark:text-teal-300">
                         {a.needsInfo ? `${a.minScore}%–${a.maxScore}% (Incomplete Info)` : `${a.score}% Match`} · {c.humanDecision}

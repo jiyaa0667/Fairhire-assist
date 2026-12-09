@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 210" width="1200" height="210" role="img" aria-label="FairHire Assist Automated 5-Step Workflow">
+  <defs>
+    <linearGradient id="wfBg" x1="0" y1="0" x2="1200" y2="210" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F0FDFA" />
+      <stop offset="50%" stop-color="#F5F3FF" />
+      <stop offset="100%" stop-color="#FFF1F2" />
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="210" rx="22" fill="url(#wfBg)" stroke="#E2E8F0" />
+
+  <!-- Step 1 -->
+  <g transform="translate(28, 30)">
+    <rect width="206" height="150" rx="18" fill="#FFFFFF" fill-opacity="0.88" stroke="#99F6E4" stroke-width="1.5" />
+    <rect x="16" y="16" width="38" height="24" rx="8" fill="#CCFBF1" />
+    <text x="35" y="32" text-anchor="middle" font-family="monospace" font-size="12" font-weight="700" fill="#0F766E">01</text>
+    <text x="16" y="64" font-family="system-ui, sans-serif" font-size="16" font-weight="700" fill="#0F172A">Job Description</text>
+    <text x="16" y="88" font-family="system-ui, sans-serif" font-size="12.5" fill="#475569">Paste or upload JD.</text>
+    <text x="16" y="106" font-family="system-ui, sans-serif" font-size="12.5" fill="#475569">AI extracts weighted</text>
+    <text x="16" y="124" font-family="system-ui, sans-serif" font-size="12.5" fill="#475569">criteria automatically.</text>
+  </g>
+
+  <text x="247" y="110" text-anchor="middle" font-family="system-ui, sans-serif" font-size="22" font-weight="700" fill="#94A3B8">&#8594;</text>
+
+  <!-- Step 2 -->
+  <g transform="translate(262, 30)">
+    <rect width="206" height="150" rx="18" fill="#FFFFFF" fill-opacity="0.88" stroke="#DDD6FE" stroke-width="1.5" />
+    <rect x="16" y="16" width="38" height="24" rx="8" fill="#EDE9FE" />
+    <text x="35" y="32" text-anchor="middle" font-family="monospace" font-size="12" font-weight="700" fill="#6D28D9">02</text>
+    <text x="16" y="64" font-family="system-ui, sans-serif" font-size="16" font-weight="700" fill="#0F172A">Upload Resumes</text>
+    <text x="16" y="88" font-family="system-ui, sans-serif" font-size="12.5" fill="#475569">PDF, DOCX, TXT, CSV</text>
+    <text x="16" y="106" font-family="system-ui, sans-serif" font-size="12.5" fill="#475569">or pasted batch text</text>
+    <text x="16" y="124" font-family="system-ui, sans-serif" font-size="12.5" fill="#475569">split per candidate.</text>
+  </g>
+
+  <text x="481" y="110" text-anchor="middle" font-family="system-ui, sans-serif" font-size="22" font-weight="700" fill="#94A3B8">&#8594;</text>
+
+  <!-- Step 3 -->
+  <g transform="translate(496, 30)">
+    <rect width="206" height="150" rx="18" fill="#FFFFFF" fill-opacity="0.88" stroke="#BAE6FD" stroke-width="1.5" />
+    <rect x="16" y="16" width="38" height="24" rx="8" fill="#E0F2FE" />
+    <text x="35" y="32" text-anchor="middle" font-family="monospace" font-size="12" font-weight="700" fill="#0369A1">03</text>
+    <text x="16" y="64" font-family="system-ui, sans-serif" font-size="16" font-weight="700" fill="#0F172A">Privacy Shield</text>
+    <text x="16" y="88" font-family="system-ui, sans-serif" font-size="12.5" fill="#475569">11 sensitive attributes</text>
+    <text x="16" y="106" font-family="system-ui, sans-serif" font-size="12.5" fill="#475569">redacted locally inside</text>
+    <text x="16" y="124" font-family="system-ui, sans-serif" font-size="12.5" fill="#475569">your browser first.</text>
+  </g>
+
+  <text x="715" y="110" text-anchor="middle" font-family="system-ui, sans-serif" font-size="22" font-weight="700" fill="#94A3B8">&#8594;</text>
+
+  <!-- Step 4 -->
+  <g transform="translate(730, 30)">
+    <rect width="206" height="150" rx="18" fill="#FFFFFF" fill-opacity="0.88" stroke="#FDE68A" stroke-width="1.5" />
+    <rect x="16" y="16" width="38" height="24" rx="8" fill="#FEF3C7" />
+    <text x="35" y="32" text-anchor="middle" font-family="monospace" font-size="12" font-weight="700" fill="#B45309">04</text>
+    <text x="16" y="64" font-family="system-ui, sans-serif" font-size="16" font-weight="700" fill="#0F172A">Full Comparison</text>
+    <text x="16" y="88" font-family="system-ui, sans-serif" font-size="12.5" fill="#475569">Live Gemini AI ranks</text>
+    <text x="16" y="106" font-family="system-ui, sans-serif" font-size="12.5" fill="#475569">best to worst with</text>
+    <text x="16" y="124" font-family="system-ui, sans-serif" font-size="12.5" fill="#475569">strengths &amp; gaps.</text>
+  </g>
+
+  <text x="949" y="110" text-anchor="middle" font-family="system-ui, sans-serif" font-size="22" font-weight="700" fill="#94A3B8">&#8594;</text>
+
+  <!-- Step 5 -->
+  <g transform="translate(964, 30)">
+    <rect width="208" height="150" rx="18" fill="#FFFFFF" fill-opacity="0.88" stroke="#FECDD3" stroke-width="1.5" />
+    <rect x="16" y="16" width="38" height="24" rx="8" fill="#FFE4E6" />
+    <text x="35" y="32" text-anchor="middle" font-family="monospace" font-size="12" font-weight="700" fill="#BE123C">05</text>
+    <text x="16" y="64" font-family="system-ui, sans-serif" font-size="16" font-weight="700" fill="#0F172A">Choose &amp; Invite</text>
+    <text x="16" y="88" font-family="system-ui, sans-serif" font-size="12.5" fill="#475569">Choose top fits, skip</text>
+    <text x="16" y="106" font-family="system-ui, sans-serif" font-size="12.5" fill="#475569">mismatches, export PDF</text>
+    <text x="16" y="124" font-family="system-ui, sans-serif" font-size="12.5" fill="#475569">or send invites.</text>
+  </g>
+</svg>

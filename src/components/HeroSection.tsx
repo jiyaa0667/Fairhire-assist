@@ -32,72 +32,51 @@ export function HeroSection({ isDark }: HeroSectionProps) {
     resize();
     window.addEventListener("resize", resize);
 
-    const nodes = Array.from({ length: 18 }, (_, i) => ({
-      baseX: ((i % 6) + 0.5) / 6,
-      baseY: (Math.floor(i / 6) + 0.5) / 3,
-      phase: i * 0.7,
-      radius: i % 3 === 0 ? 3.4 : 2.3,
-    }));
-
     const draw = (time: number) => {
       const w = canvas.clientWidth;
       const h = canvas.clientHeight;
       ctx.clearRect(0, 0, w, h);
 
-      const t = shouldReduceMotion ? 0 : time * 0.00075;
-      const offsetX = shouldReduceMotion ? 0 : pointer.x * 14;
-      const offsetY = shouldReduceMotion ? 0 : pointer.y * 14;
+      const t = shouldReduceMotion ? 0 : time * 0.0008;
+      const offsetX = shouldReduceMotion ? 0 : pointer.x * 22;
+      const offsetY = shouldReduceMotion ? 0 : pointer.y * 18;
 
-      const points = nodes.map((n, idx) => ({
-        x:
-          n.baseX * w +
-          Math.sin(t + n.phase) * 12 +
-          offsetX * ((idx % 3) * 0.4 + 0.4),
-        y:
-          n.baseY * h +
-          Math.cos(t * 0.9 + n.phase) * 10 +
-          offsetY * ((idx % 3) * 0.4 + 0.4),
-        r: n.radius,
-      }));
-
-      ctx.lineWidth = 1.1;
-      for (let i = 0; i < points.length; i++) {
-        for (let j = i + 1; j < points.length; j++) {
-          const dx = points[i].x - points[j].x;
-          const dy = points[i].y - points[j].y;
-          const dist = Math.hypot(dx, dy);
-          if (dist < 150) {
-            const alpha = (1 - dist / 150) * (isDark ? 0.3 : 0.28);
-            ctx.strokeStyle =
-              (i + j) % 2 === 0
-                ? `rgba(45, 212, 191, ${alpha.toFixed(3)})`
-                : `rgba(167, 139, 250, ${alpha.toFixed(3)})`;
-            ctx.beginPath();
-            ctx.moveTo(points[i].x, points[i].y);
-            ctx.lineTo(points[j].x, points[j].y);
-            ctx.stroke();
-          }
-        }
-      }
-
-      for (let i = 0; i < points.length; i++) {
-        const p = points[i];
-        if (i % 3 === 0) {
-          ctx.fillStyle = isDark
-            ? "rgba(196, 181, 253, 0.8)"
-            : "rgba(139, 92, 246, 0.48)";
-        } else if (i % 5 === 0) {
-          ctx.fillStyle = isDark
-            ? "rgba(253, 186, 116, 0.8)"
-            : "rgba(244, 114, 182, 0.45)";
-        } else {
-          ctx.fillStyle = isDark
-            ? "rgba(94, 234, 212, 0.8)"
-            : "rgba(20, 184, 166, 0.5)";
-        }
+      const drawHeroWave = (
+        yBase: number,
+        amp: number,
+        freq: number,
+        phase: number,
+        c1: string,
+        c2: string
+      ) => {
         ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.moveTo(0, h);
+        for (let x = 0; x <= w; x += 14) {
+          const y =
+            yBase * h +
+            offsetY * 0.6 +
+            Math.sin(x * freq + t + phase) * amp +
+            Math.cos(x * freq * 0.6 - t * 0.8 + phase) * (amp * 0.45);
+          ctx.lineTo(x + offsetX * 0.15, y);
+        }
+        ctx.lineTo(w, h);
+        ctx.closePath();
+
+        const grad = ctx.createLinearGradient(0, yBase * h - amp, w, h);
+        grad.addColorStop(0, c1);
+        grad.addColorStop(1, c2);
+        ctx.fillStyle = grad;
         ctx.fill();
+      };
+
+      if (isDark) {
+        drawHeroWave(0.28, 22, 0.008, 0, "rgba(45, 212, 191, 0.12)", "rgba(139, 92, 246, 0.05)");
+        drawHeroWave(0.55, 26, 0.006, 2.1, "rgba(167, 139, 250, 0.12)", "rgba(244, 114, 182, 0.04)");
+        drawHeroWave(0.78, 18, 0.01, 4.2, "rgba(251, 191, 36, 0.08)", "rgba(45, 212, 191, 0.04)");
+      } else {
+        drawHeroWave(0.28, 22, 0.008, 0, "rgba(153, 246, 228, 0.42)", "rgba(221, 214, 254, 0.16)");
+        drawHeroWave(0.54, 26, 0.006, 2.1, "rgba(221, 214, 254, 0.38)", "rgba(254, 205, 211, 0.18)");
+        drawHeroWave(0.78, 18, 0.01, 4.2, "rgba(254, 243, 199, 0.45)", "rgba(167, 243, 208, 0.18)");
       }
 
       if (!shouldReduceMotion) {
@@ -228,12 +207,12 @@ export function HeroSection({ isDark }: HeroSectionProps) {
               <div className="space-y-3.5 max-w-md mx-auto">
                 {/* Floating Card 1: Best Fit */}
                 <div
-                  className="rounded-2xl border border-teal-200/90 dark:border-teal-400/25 bg-gradient-to-br from-white/85 via-teal-50/75 to-emerald-50/70 dark:from-slate-900/75 dark:via-teal-950/45 dark:to-slate-900/75 backdrop-blur-xl p-4 shadow-md"
+                  className="rounded-2xl border border-teal-200/90 dark:border-teal-400/25 bg-gradient-to-br from-white/85 via-teal-50/75 to-emerald-50/70 dark:from-slate-900/75 dark:via-teal-950/45 dark:to-slate-900/75 backdrop-blur-xl p-4 shadow-md hover:shadow-xl hover:border-teal-400 dark:hover:border-teal-300/60 cursor-default"
                   style={{
                     transform: shouldReduceMotion
                       ? "none"
-                      : `translate3d(${(pointer.x * 8).toFixed(1)}px, ${(pointer.y * 5).toFixed(1)}px, 24px)`,
-                    transition: "transform 220ms ease-out",
+                      : `translate3d(${(pointer.x * 10).toFixed(1)}px, ${(pointer.y * 6).toFixed(1)}px, 24px)`,
+                    transition: "transform 200ms ease-out, box-shadow 200ms ease, border-color 200ms ease",
                   }}
                 >
                   <div className="flex items-center justify-between gap-2 mb-2">
@@ -258,12 +237,12 @@ export function HeroSection({ isDark }: HeroSectionProps) {
 
                 {/* Floating Card 2: Fair Evaluation */}
                 <div
-                  className="rounded-2xl border border-violet-200/90 dark:border-violet-400/25 bg-gradient-to-br from-white/85 via-violet-50/75 to-indigo-50/70 dark:from-slate-900/75 dark:via-violet-950/45 dark:to-slate-900/75 backdrop-blur-xl p-4 shadow-sm sm:translate-x-5"
+                  className="rounded-2xl border border-violet-200/90 dark:border-violet-400/25 bg-gradient-to-br from-white/85 via-violet-50/75 to-indigo-50/70 dark:from-slate-900/75 dark:via-violet-950/45 dark:to-slate-900/75 backdrop-blur-xl p-4 shadow-sm hover:shadow-xl hover:border-violet-400 dark:hover:border-violet-300/60 sm:translate-x-5 cursor-default"
                   style={{
                     transform: shouldReduceMotion
                       ? "none"
-                      : `translate3d(${(-pointer.x * 6).toFixed(1)}px, ${(pointer.y * 7).toFixed(1)}px, 10px)`,
-                    transition: "transform 220ms ease-out",
+                      : `translate3d(${(-pointer.x * 8).toFixed(1)}px, ${(pointer.y * 8).toFixed(1)}px, 10px)`,
+                    transition: "transform 200ms ease-out, box-shadow 200ms ease, border-color 200ms ease",
                   }}
                 >
                   <div className="flex items-center justify-between gap-2 mb-1.5">
@@ -282,12 +261,12 @@ export function HeroSection({ isDark }: HeroSectionProps) {
 
                 {/* Floating Card 3: Missing Info Highlight */}
                 <div
-                  className="rounded-2xl border border-amber-200/90 dark:border-amber-400/25 bg-gradient-to-br from-white/85 via-amber-50/80 to-rose-50/70 dark:from-slate-900/75 dark:via-amber-950/35 dark:to-rose-950/35 backdrop-blur-xl p-3.5 shadow-sm sm:-translate-x-3"
+                  className="rounded-2xl border border-amber-200/90 dark:border-amber-400/25 bg-gradient-to-br from-white/85 via-amber-50/80 to-rose-50/70 dark:from-slate-900/75 dark:via-amber-950/35 dark:to-rose-950/35 backdrop-blur-xl p-3.5 shadow-sm hover:shadow-xl hover:border-rose-300 dark:hover:border-amber-300/60 sm:-translate-x-3 cursor-default"
                   style={{
                     transform: shouldReduceMotion
                       ? "none"
-                      : `translate3d(${(pointer.x * 5).toFixed(1)}px, ${(-pointer.y * 4).toFixed(1)}px, 16px)`,
-                    transition: "transform 220ms ease-out",
+                      : `translate3d(${(pointer.x * 7).toFixed(1)}px, ${(-pointer.y * 5).toFixed(1)}px, 16px)`,
+                    transition: "transform 200ms ease-out, box-shadow 200ms ease, border-color 200ms ease",
                   }}
                 >
                   <div className="flex items-center justify-between gap-2">

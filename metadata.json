@@ -1,0 +1,6 @@
+{
+  "name": "FairHire Assist",
+  "description": "An AI-based recruitment support and fairness evaluation system. Organise candidate information and keep hiring decisions human.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
